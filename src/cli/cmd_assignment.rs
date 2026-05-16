@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Context;
+use serde::Serialize;
 
 use super::*;
 
@@ -18,6 +19,14 @@ pub struct CommandAssignment {
     otp_code: String,
 }
 
+#[derive(Copy, Clone, Debug, clap::ValueEnum)]
+pub(crate) enum OutputFormat {
+    /// 人类可读的彩色文本（默认）
+    Text,
+    /// 机器可解析的 JSON 数组，便于被外部程序（例如 LLM 工具调用）直接消费
+    Json,
+}
+
 #[derive(Subcommand)]
 enum AssignmentCommands {
     /// 查看作业列表，按照截止日期排序
@@ -29,6 +38,9 @@ enum AssignmentCommands {
         /// 显示所有学期的作业（包括已完成的）
         #[arg(long, default_value = "false")]
         all_term: bool,
+        /// 输出格式
+        #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+        format: OutputFormat,
     },
     /// 下载作业要求和附件到指定文件夹下
     ///
@@ -61,8 +73,19 @@ enum AssignmentCommands {
 
 pub async fn run(cmd: CommandAssignment) -> anyhow::Result<()> {
     match cmd.command {
-        AssignmentCommands::List { all, all_term } => {
-            cmd_assignment::list(cmd.force, all || all_term, !all_term, cmd.otp_code).await?
+        AssignmentCommands::List {
+            all,
+            all_term,
+            format,
+        } => {
+            cmd_assignment::list(
+                cmd.force,
+                all || all_term,
+                !all_term,
+                cmd.otp_code,
+                format,
+            )
+            .await?
         }
         AssignmentCommands::Download { id, dir, all_term } => {
             cmd_assignment::download(
@@ -168,7 +191,13 @@ async fn get_courses_and_assignments(
     Ok(courses)
 }
 
-pub async fn list(force: bool, all: bool, cur_term: bool, otp_code: String) -> anyhow::Result<()> {
+pub async fn list(
+    force: bool,
+    all: bool,
+    cur_term: bool,
+    otp_code: String,
+    format: OutputFormat,
+) -> anyhow::Result<()> {
     let courses = get_courses_and_assignments(force, cur_term, otp_code).await?;
 
     let mut all_assignments = courses
@@ -186,24 +215,85 @@ pub async fn list(force: bool, all: bool, cur_term: bool, otp_code: String) -> a
     log::debug!("sorting assignments...");
     all_assignments.sort_by_cached_key(|(_, _, a)| a.deadline());
 
-    // prepare output statements
+    let outbuf = match format {
+        OutputFormat::Text => render_text(all, &all_assignments)?,
+        OutputFormat::Json => render_json(&all_assignments)?,
+    };
+
+    // write to stdout
+    buf_try!(@try fs::stdout().write_all(outbuf).await);
+
+    Ok(())
+}
+
+fn render_text(
+    all: bool,
+    assignments: &[(Course, String, &CourseAssignment)],
+) -> anyhow::Result<Vec<u8>> {
     let mut outbuf = Vec::new();
     let title = if all {
         "所有作业 (包括已完成)"
     } else {
         "未完成作业"
     };
-    let total = all_assignments.len();
+    let total = assignments.len();
     writeln!(outbuf, "{D}>{D:#} {B}{title} ({total}){B:#} {D}<{D:#}\n")?;
 
-    for (c, id, a) in all_assignments {
-        write_course_assignment(&mut outbuf, &id, &c, a).context("io error")?;
+    for (c, id, a) in assignments {
+        write_course_assignment(&mut outbuf, id, c, a).context("io error")?;
     }
+    Ok(outbuf)
+}
 
-    // write to stdout
-    buf_try!(@try fs::stdout().write_all(outbuf).await);
+#[derive(Serialize)]
+struct JsonAttachment<'a> {
+    name: &'a str,
+    uri: &'a str,
+}
 
-    Ok(())
+#[derive(Serialize)]
+struct JsonAssignment<'a> {
+    id: &'a str,
+    course_name: &'a str,
+    course_title: &'a str,
+    course_id: &'a str,
+    title: &'a str,
+    deadline_raw: Option<&'a str>,
+    deadline_iso: Option<String>,
+    completed: bool,
+    last_attempt: Option<&'a str>,
+    descriptions: &'a [String],
+    attachments: Vec<JsonAttachment<'a>>,
+}
+
+fn render_json(assignments: &[(Course, String, &CourseAssignment)]) -> anyhow::Result<Vec<u8>> {
+    let items: Vec<JsonAssignment<'_>> = assignments
+        .iter()
+        .map(|(c, id, a)| JsonAssignment {
+            id: id.as_str(),
+            course_name: c.meta().name(),
+            course_title: c.meta().title(),
+            course_id: c.meta().id(),
+            title: a.title(),
+            deadline_raw: a.deadline_raw(),
+            deadline_iso: a.deadline().map(|d| d.to_rfc3339()),
+            completed: a.last_attempt().is_some(),
+            last_attempt: a.last_attempt(),
+            descriptions: a.descriptions(),
+            attachments: a
+                .attachments()
+                .iter()
+                .map(|(name, uri)| JsonAttachment {
+                    name: name.as_str(),
+                    uri: uri.as_str(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    let mut outbuf = serde_json::to_vec_pretty(&items).context("serialize assignments as JSON")?;
+    outbuf.push(b'\n');
+    Ok(outbuf)
 }
 
 type AssignmentListItem = (Arc<Course>, String, CourseAssignment);
