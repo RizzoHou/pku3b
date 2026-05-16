@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Context;
+use chrono::{FixedOffset, TimeZone};
 use serde::Serialize;
 
 use super::*;
@@ -267,6 +268,13 @@ struct JsonAssignment<'a> {
 }
 
 fn render_json(assignments: &[(Course, String, &CourseAssignment)]) -> anyhow::Result<Vec<u8>> {
+    // Blackboard's deadline strings are always Beijing time; pin the
+    // serialized offset to +08:00 regardless of the build/run host's
+    // system TZ. `CourseAssignment::deadline()` runs the parsed naive
+    // time through `chrono::Local`, which is correct on a CST host but
+    // mis-tags the offset on a UTC host (the instant ends up 8h off).
+    let cst = FixedOffset::east_opt(8 * 3600).expect("8h is a valid offset");
+
     let items: Vec<JsonAssignment<'_>> = assignments
         .iter()
         .map(|(c, id, a)| JsonAssignment {
@@ -276,7 +284,12 @@ fn render_json(assignments: &[(Course, String, &CourseAssignment)]) -> anyhow::R
             course_id: c.meta().id(),
             title: a.title(),
             deadline_raw: a.deadline_raw(),
-            deadline_iso: a.deadline().map(|d| d.to_rfc3339()),
+            deadline_iso: a.deadline().map(|d| {
+                cst.from_local_datetime(&d.naive_local())
+                    .single()
+                    .unwrap_or(d.with_timezone(&cst))
+                    .to_rfc3339()
+            }),
             completed: a.last_attempt().is_some(),
             last_attempt: a.last_attempt(),
             descriptions: a.descriptions(),
