@@ -2,3 +2,9 @@
 .vscode
 /cache
 .DS_Store
+
+# Claude Code / local-assistant artifacts
+CLAUDE.md
+**/CLAUDE.md
+CLAUDE.local.md
+.claude/
