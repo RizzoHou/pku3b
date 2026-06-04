@@ -4,6 +4,7 @@ mod cmd_assignment;
 mod cmd_bark;
 mod cmd_course_table;
 mod cmd_grades;
+mod cmd_identity;
 mod cmd_syllabus;
 #[cfg(feature = "thesislib")]
 mod cmd_thesis_lib;
@@ -54,6 +55,10 @@ enum Commands {
     /// 获取个人课表
     #[command(name = "coursetable", visible_alias("ct"))]
     CourseTable(cmd_course_table::CommandCourseTable),
+
+    /// 获取个人身份信息 (姓名/学号/院系/专业等)
+    #[command(visible_alias("id"))]
+    Identity(cmd_identity::CommandIdentity),
 
     /// 获取课程公告
     #[command(
@@ -302,6 +307,7 @@ pub async fn start(cli: Cli) -> anyhow::Result<()> {
             }
             Commands::Assignment(cmd) => cmd_assignment::run(cmd).await?,
             Commands::CourseTable(cmd) => cmd_course_table::run(cmd).await?,
+            Commands::Identity(cmd) => cmd_identity::run(cmd).await?,
             Commands::Announcement(cmd) => cmd_announcement::run(cmd).await?,
             Commands::Video(cmd) => cmd_video::run(cmd).await?,
             Commands::Grades(cmd) => cmd_grades::run(cmd).await?,

@@ -2,6 +2,7 @@
 .vscode
 /cache
 .DS_Store
+/secrets
 
 # Claude Code / local-assistant artifacts
 CLAUDE.md
