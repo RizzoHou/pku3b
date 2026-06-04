@@ -14,11 +14,11 @@ exclude = ["/assets"]
 build = "build.rs"
 
 [dependencies]
-aes = { version = "0.8", optional = true }
+aes = { version = "0.8" }
 anyhow = { version = "1.0", default-features = false }
-base64 = { version = "0.22", optional = true }
+base64 = { version = "0.22" }
 bytes = { version = "1.10", default-features = false }
-cbc = { version = "0.1.2", optional = true, features = ["std"] }
+cbc = { version = "0.1.2", features = ["std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4.5", features = ["derive"] }
 compio = { version = "0.18", features = [
@@ -78,20 +78,18 @@ dev = []
 default = ["video-download", "autoelect", "bark", "thesislib-pdf"]
 
 # support for downloading videos
-aes = ["dep:aes"]
-cbc = ["dep:cbc"]
 m3u8-rs = ["dep:m3u8-rs"]
-video-download = ["m3u8-rs", "aes", "cbc"]
+video-download = ["m3u8-rs"]
 
 # support for auto elective
 autoelect = ["ttshitu"]
-ttshitu = ["dep:image", "dep:base64"]
+ttshitu = ["dep:image"]
 bark = ["dep:urlencoding"]
 
 pdf = ["dep:lopdf", "dep:image"]
 
 # support for thesis.lib.pku.edu.cn login (JSEncrypt-compatible RSA)
-thesislib = ["dep:rsa", "dep:pkcs8", "dep:base64"]
+thesislib = ["dep:rsa", "dep:pkcs8"]
 thesislib-pdf = ["thesislib", "pdf"]
 
 [profile.release]

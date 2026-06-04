@@ -234,7 +234,10 @@ async fn command_init() -> anyhow::Result<()> {
     let cfg_path = utils::default_config_path();
 
     let username = inquire::Text::new("输入 PKU IAAA 学号:").prompt()?;
-    let password = inquire::Text::new("输入 PKU IAAA 密码:").prompt()?;
+    let password = inquire::Password::new("输入 PKU IAAA 密码:")
+        .with_display_mode(inquire::PasswordDisplayMode::Masked)
+        .without_confirmation()
+        .prompt()?;
 
     let cfg = config::Config {
         username,

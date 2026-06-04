@@ -3,6 +3,7 @@ use compio::fs;
 #[derive(serde::Deserialize, serde::Serialize)]
 pub struct Config {
     pub username: String,
+    #[serde(with = "crate::secret::serde_enc")]
     pub password: String,
     pub ttshitu: Option<TTShiTuConfig>,
     pub bark: Option<BarkConfig>,
@@ -21,11 +22,13 @@ pub struct SupplementCourseConfig {
 #[derive(serde::Deserialize, serde::Serialize)]
 pub struct TTShiTuConfig {
     pub username: String,
+    #[serde(with = "crate::secret::serde_enc")]
     pub password: String,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
 pub struct BarkConfig {
+    #[serde(with = "crate::secret::serde_enc")]
     pub token: String,
 }
 

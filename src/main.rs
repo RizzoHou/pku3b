@@ -8,6 +8,7 @@ mod multipart;
 #[cfg(feature = "pdf")]
 mod pdf;
 mod qs;
+mod secret;
 #[cfg(feature = "ttshitu")]
 mod ttshitu;
 mod utils;

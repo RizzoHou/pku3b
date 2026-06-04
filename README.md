@@ -157,6 +157,8 @@ pku3b init
 
 完成初始化设置后即可使用该工具啦。如果之后想修改配置，可以使用 `pku3b config -h` 查看帮助。
 
+> 🔒 密码、TT 识图密码、Bark token 等敏感信息在配置文件 `cfg.toml` 中以 `enc:...` 形式加密存储，密钥单独保存在数据目录下的 `secret.key`（权限 `0600`）。这能防止 `cfg.toml` 被截图、备份或误提交时直接泄露明文，但不是对抗能同时拿到这两个文件的攻击者的强加密。密钥与本机绑定，删除 `secret.key` 或换机器后需要重新 `pku3b init`。
+
 ## Bark 通知功能 📱
 
 pku3b 支持通过 [Bark](https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865) 发送选课通知到 iPhone/iPad：
