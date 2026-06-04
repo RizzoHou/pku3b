@@ -233,18 +233,29 @@ async fn command_config(
 async fn command_init() -> anyhow::Result<()> {
     let cfg_path = utils::default_config_path();
 
+    // Preserve optional sections if a config already exists, so re-running
+    // `init` only refreshes the credentials instead of wiping ttshitu / bark /
+    // auto_supplement. This also makes `init` a clean masked path to migrate an
+    // old plaintext password into the encrypted form.
+    let existing = config::read_cfg(&cfg_path).await.ok();
+
     let username = inquire::Text::new("输入 PKU IAAA 学号:").prompt()?;
     let password = inquire::Password::new("输入 PKU IAAA 密码:")
         .with_display_mode(inquire::PasswordDisplayMode::Masked)
         .without_confirmation()
         .prompt()?;
 
+    let (ttshitu, bark, auto_supplement) = match existing {
+        Some(c) => (c.ttshitu, c.bark, c.auto_supplement),
+        None => (None, None, None),
+    };
+
     let cfg = config::Config {
         username,
         password,
-        ttshitu: None,
-        bark: None,
-        auto_supplement: None,
+        ttshitu,
+        bark,
+        auto_supplement,
     };
     config::write_cfg(&cfg_path, &cfg).await?;
 
